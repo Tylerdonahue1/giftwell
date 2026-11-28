@@ -8,7 +8,12 @@ describe("serverless session snapshot", () => {
   it("round-trips an order through the header and a fresh request", async () => {
     const profile = blankProfile("snap-session", "web");
     profile.recipientName = "Linda";
-    const order = sampleOrder({ sessionId: "snap-session", profileId: profile.id, status: "draft" });
+    const order = sampleOrder({
+    sessionId: "snap-session",
+    profileId: profile.id,
+    status: "draft",
+    revealToken: `reveal-${crypto.randomUUID()}`,
+  });
     const first = await runWithRequestState(null, async () => {
       await getStore().saveProfile(profile);
       await getStore().saveOrder(order);
