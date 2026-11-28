@@ -1,9 +1,10 @@
 import { ChatApp } from "@/components/chat-app";
+import { NativeChat } from "@/components/native/native-chat";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ host?: string }> }) {
   const params = await searchParams;
-  const host = params.host === "chatgpt" ? "chatgpt" : "web";
-  return <ChatApp host={host} />;
+  if (params.host === "chatgpt") return <ChatApp host="chatgpt" />;
+  return <NativeChat />;
 }

@@ -1,5 +1,7 @@
 import { emptyPersonalization, type Lettering } from "@/lib/catalog";
-import { getStore, runWithRequestState } from "@/lib/orders";
+import { contextFromHeaders } from "@/lib/context";
+import { getStore, withSession } from "@/lib/orders";
+import { openSlice, readSessionCookie } from "@/lib/session-seal";
 import { sampleOrder } from "@/lib/orders/sample";
 import { renderProofPng } from "@/lib/preview";
 import type { Order } from "@/lib/orders/types";
@@ -9,7 +11,12 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  const { result } = await runWithRequestState(request.headers.get("x-giftwell-state"), async () => {
+  const sealed = readSessionCookie(request);
+  const slice = openSlice(sealed);
+  const owner = slice.orders.find((order) => order.id === id)?.sessionId
+    ?? slice.profiles[0]?.sessionId
+    ?? contextFromHeaders(request.headers, new URL(request.url).origin).sessionId;
+  const { result } = await withSession(owner, sealed, async () => {
     const stored = await getStore().getOrder(id);
     return stored ?? orderFromQuery(id, new URL(request.url).searchParams);
   });

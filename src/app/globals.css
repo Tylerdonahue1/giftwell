@@ -1,9 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --color-background: #f7f5f2;
+  --color-foreground: #1c1c1c;
+  --color-accent: #7d1e32;
+  --color-good: #1f7a45;
+  --color-muted: #6d6d6d;
+  --color-line: #e7e2dc;
+}
+
 @font-face { font-family: Inter; src: url("/fonts/Inter-Regular.ttf") format("truetype"); font-weight: 400; }
 @font-face { font-family: Inter; src: url("/fonts/Inter-Medium.ttf") format("truetype"); font-weight: 500; }
 @font-face { font-family: Inter; src: url("/fonts/Inter-SemiBold.ttf") format("truetype"); font-weight: 600; }
 @font-face { font-family: "Instrument Serif"; src: url("/fonts/InstrumentSerif-Italic.ttf") format("truetype"); font-style: italic; }
 
-:root { color: #1c1c1c; background: #efeae4; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+:root { color: #1c1c1c; background: #f7f5f2; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 a { color: inherit; }
@@ -63,7 +76,18 @@ button, input { font: inherit; }
 }
 .plus, .mic { width: 44px; height: 44px; border-radius: 99px; border: 1px solid #e5e5e5; background: white; }
 .widget { width: 100%; border: 0; background: transparent; }
-.widget.fullscreen { position: fixed; inset: 0; width: min(100%, 390px); height: 100dvh; margin: 0 auto; z-index: 20; background: white; }
+.widget.fullscreen {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  width: min(100%, 480px);
+  height: 100dvh;
+  margin-inline: auto;
+  z-index: 20;
+  background: white;
+}
 .menu {
   position: absolute;
   top: 52px;
@@ -80,14 +104,18 @@ button, input { font: inherit; }
 .menu a, .menu button { text-align: left; background: none; border: 0; padding: 10px; min-height: 44px; }
 .pay-sheet {
   position: fixed;
-  inset: auto 0 0 0;
-  width: min(100%, 390px);
-  margin: 0 auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: min(100%, 480px);
+  margin-inline: auto;
   background: white;
   border-top: 1px solid #eee;
   padding: 16px;
   z-index: 30;
 }
+.error-card { border: 1px solid #f0d3d3; background: #fff8f8; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.error-card button { min-height: 44px; border-radius: 999px; border: 0; background: #7d1e32; color: white; }
 .burgundy { background: #7d1e32; color: white; border: 0; border-radius: 999px; min-height: 48px; width: 100%; font-weight: 650; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
 .warn { border: 1px solid #f0d3d3; background: #fff8f8; border-radius: 16px; padding: 14px; }

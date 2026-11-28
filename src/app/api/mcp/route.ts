@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { appOrigin, contextFromHeaders } from "@/lib/context";
-import { rememberResponseState, runWithRequestState } from "@/lib/orders";
+import { withSession, withSessionCookie } from "@/lib/orders";
+import { readSessionCookie } from "@/lib/session-seal";
 import { createGiftwellServer, requestContext } from "@/mcp/server";
 
 export const runtime = "nodejs";
@@ -9,7 +10,7 @@ export const maxDuration = 60;
 
 async function handle(request: Request) {
   const context = contextFromHeaders(request.headers, appOrigin(request));
-  const { result, snapshot } = await runWithRequestState(request.headers.get("x-giftwell-state"), () =>
+  const { result, seal } = await withSession(context.sessionId, readSessionCookie(request), () =>
     requestContext.run(context, async () => {
       const server = createGiftwellServer();
       const transport = new WebStandardStreamableHTTPServerTransport({
@@ -17,10 +18,12 @@ async function handle(request: Request) {
         enableJsonResponse: true,
       });
       await server.connect(transport);
-      return transport.handleRequest(request);
+      const response = await transport.handleRequest(request);
+      const body = await response.text();
+      return new Response(body, { status: response.status, headers: response.headers });
     }),
   );
-  return rememberResponseState(result, snapshot);
+  return withSessionCookie(result, seal);
 }
 
 export function GET() {

@@ -38,7 +38,7 @@ export async function scriptedTurn(history: string[], ctx: ToolContext): Promise
   }
   if (lower.includes("save the story") || lower.includes("save linda")) {
     await saveProfile(ctx, { saved: true });
-    return { text: `Saved. Next time we can start from ${profile.recipientName}. You can delete it in Settings.` };
+    return { text: `Saved. Next time we can start from ${profile.recipientName}. A new chat starts over.` };
   }
   if (lower === "not now") return { text: "Okay. The order still stands, and the story stays in this chat only." };
   if (lower.includes("cancel")) return { text: "If printing hasn't started, the order is cancelled and a paid charge is refunded." };
