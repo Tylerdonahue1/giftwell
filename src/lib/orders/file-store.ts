@@ -8,27 +8,65 @@ type Database = { profiles: Profile[]; orders: Order[] };
 
 const empty: Database = { profiles: [], orders: [] };
 let queue: Promise<unknown> = Promise.resolve();
+let memory: Database = { profiles: [], orders: [] };
+let loaded = false;
+let diskFile: string | null = null;
 
-function dataFile(): string {
-  if (process.env.GIFTWELL_DATA_PATH) return process.env.GIFTWELL_DATA_PATH;
-  if (process.env.VERCEL) return "/tmp/giftwell.json";
-  return path.join(process.cwd(), ".data", "giftwell.json");
+function candidateFiles(): string[] {
+  const temporary = "/tmp/giftwell.json";
+  if (process.env.GIFTWELL_DATA_PATH) return [process.env.GIFTWELL_DATA_PATH, temporary];
+  if (process.env.VERCEL) return [temporary];
+  return [path.join(process.cwd(), ".data", "giftwell.json"), temporary];
 }
 
-async function readDatabase(): Promise<Database> {
+function normalize(parsed: Partial<Database> | null): Database {
+  return { profiles: parsed?.profiles ?? [], orders: parsed?.orders ?? [] };
+}
+
+async function readFileIfPresent(file: string): Promise<Database | null> {
   try {
-    const text = await readFile(/*turbopackIgnore: true*/ dataFile(), "utf8");
-    const parsed = JSON.parse(text) as Database;
-    return { profiles: parsed.profiles ?? [], orders: parsed.orders ?? [] };
+    const text = await readFile(/*turbopackIgnore: true*/ file, "utf8");
+    return normalize(JSON.parse(text) as Database);
   } catch {
-    return { profiles: [], orders: [] };
+    return null;
   }
 }
 
-async function writeDatabase(database: Database): Promise<void> {
-  const file = dataFile();
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(/*turbopackIgnore: true*/ file, JSON.stringify(database, null, 2));
+async function ensureLoaded(): Promise<void> {
+  if (loaded) return;
+  loaded = true;
+  for (const file of candidateFiles()) {
+    const found = await readFileIfPresent(file);
+    if (found) {
+      memory = found;
+      diskFile = file;
+      return;
+    }
+  }
+}
+
+async function persist(): Promise<void> {
+  const files = diskFile ? [diskFile, ...candidateFiles().filter((file) => file !== diskFile)] : candidateFiles();
+  for (const file of files) {
+    try {
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(/*turbopackIgnore: true*/ file, JSON.stringify(memory));
+      diskFile = file;
+      return;
+    } catch {
+      // The project directory is read-only on Vercel. /tmp is next, then memory alone.
+    }
+  }
+  diskFile = null;
+}
+
+async function readDatabase(): Promise<Database> {
+  await ensureLoaded();
+  return memory;
+}
+
+async function writeDatabase(): Promise<void> {
+  await persist();
 }
 
 function enqueue<T>(work: () => Promise<T>): Promise<T> {
@@ -56,7 +94,7 @@ export function createFileStore(): OrderStore {
         const index = database.profiles.findIndex((item) => item.id === profile.id);
         if (index >= 0) database.profiles[index] = profile;
         else database.profiles.push(profile);
-        await writeDatabase(database);
+        await writeDatabase();
         return profile;
       });
     },
@@ -90,7 +128,7 @@ export function createFileStore(): OrderStore {
         const index = database.orders.findIndex((item) => item.id === order.id);
         if (index >= 0) database.orders[index] = order;
         else database.orders.push(order);
-        await writeDatabase(database);
+        await writeDatabase();
         return order;
       });
     },
