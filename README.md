@@ -93,7 +93,7 @@ Copy `.env.example` to `.env.local`.
 - Widget-only tools: `set_variant`, `update_personalization`, `render_preview`, `request_photoreal_sample`, `get_sample_status`, `approve_proof`, `validate_address`, `quote_order`, `create_checkout_session`, `complete_checkout`, `cancel_order`.
 - `submitToSupplier` is not an MCP tool. `/ops` calls it only after `paid_at` and `human_approved_at`, and a physical order also needs `address_validated_at`. Checkout itself requires `proof_approved_at`.
 - The same checks live in `src/lib/orders/machine.ts` and in the Postgres trigger.
-- Widgets are HTML resources (`ui://giftwell/…`) rendered by `experimental_MCPAppRenderer` through `/mcp-app-sandbox`.
+- The web chat draws cards in the page. HTML `ui://` widgets remain for an external host, including `?host=chatgpt`, and are still served in-process.
 - Own-chat checkout is inline. `?host=chatgpt` sends a new customer through `/pay/[orderId]` instead.
 
 ## Catalog
