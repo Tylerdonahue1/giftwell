@@ -1,0 +1,112 @@
+@font-face { font-family: Inter; src: url("/fonts/Inter-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: Inter; src: url("/fonts/Inter-Medium.ttf") format("truetype"); font-weight: 500; }
+@font-face { font-family: Inter; src: url("/fonts/Inter-SemiBold.ttf") format("truetype"); font-weight: 600; }
+@font-face { font-family: "Instrument Serif"; src: url("/fonts/InstrumentSerif-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Instrument Serif"; src: url("/fonts/InstrumentSerif-Italic.ttf") format("truetype"); font-style: italic; font-weight: 400; }
+
+:root {
+  color: #1c1c1c;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  background: transparent;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.muted { color: #6d6d6d; font-size: 14px; line-height: 1.4; }
+.green { color: #1f7a45; font-weight: 500; }
+.row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.primary, .black, .ghost, .texty {
+  min-height: 48px;
+  border-radius: 999px;
+  width: 100%;
+  font-weight: 600;
+}
+.primary { background: #7d1e32; color: white; border: 0; }
+.black { background: #111; color: white; border: 0; }
+.ghost { background: white; color: #1c1c1c; border: 1px solid #d9d9d9; }
+.texty { background: transparent; border: 0; color: #1c1c1c; text-decoration: underline; min-height: 44px; }
+.card {
+  border: 1px solid #ece7e1;
+  border-radius: 18px;
+  background: white;
+  overflow: hidden;
+}
+.hero {
+  background: #f3eee6;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: white;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pad { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+h2 { font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -0.02em; }
+.price { font-size: 16px; }
+.rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px; }
+.rail .card { min-width: 86%; scroll-snap-align: start; }
+.dots { display: flex; gap: 6px; align-items: center; color: #6d6d6d; font-size: 13px; }
+.dot { width: 6px; height: 6px; border-radius: 99px; background: #ddd; }
+.dot.on { width: 16px; background: #1c1c1c; }
+.choices { display: flex; gap: 8px; }
+.choice {
+  flex: 1;
+  min-height: 92px;
+  border-radius: 14px;
+  border: 1px solid #e4e4e4;
+  background: #fafafa;
+  padding: 8px;
+}
+.choice.on { border: 2px solid #7d1e32; background: white; }
+.choice strong { display: block; margin-top: 6px; }
+.field, textarea, select {
+  width: 100%;
+  border: 1px solid #e4e4e4;
+  border-radius: 12px;
+  padding: 12px;
+  background: white;
+  min-height: 48px;
+}
+textarea { min-height: 72px; resize: none; }
+.draft {
+  border: 1px solid #e6e6e6;
+  border-radius: 14px;
+  padding: 12px;
+  text-align: left;
+  background: white;
+  width: 100%;
+}
+.draft.on { border: 2px solid #7d1e32; }
+.serif { font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-size: 22px; line-height: 1.25; }
+.sheet { background: white; min-height: 100%; padding: 8px 2px 24px; }
+.line { display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px; }
+.total { font-weight: 650; font-size: 18px; }
+.warn {
+  border: 1px solid #f0d3d3;
+  background: #fff8f8;
+  border-radius: 16px;
+  padding: 14px;
+}
+.track { display: flex; flex-direction: column; gap: 0; }
+.step { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; min-height: 42px; }
+.mark { width: 16px; height: 16px; border-radius: 99px; border: 2px solid #ccc; margin-top: 2px; }
+.mark.done { background: #1c1c1c; border-color: #1c1c1c; }
+.mark.now { border-color: #7d1e32; background: #7d1e32; }
+.preview-img { width: 100%; border-radius: 12px; background: #f3eee6; }
+.nav { display: flex; justify-content: space-between; align-items: center; }
+.icon {
+  width: 36px; height: 36px; border-radius: 99px; border: 1px solid #ddd; background: white;
+}
+.lock { opacity: 0.72; }
