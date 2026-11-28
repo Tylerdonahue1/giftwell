@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { giftwellHeaders, readGiftwellState, rememberGiftwellResponse } from "@/lib/browser-state";
+import { decodeSnapshot } from "@/lib/orders/snapshot";
 import type { Order } from "@/lib/orders/types";
 
 export function OpsConsole({ orders }: { orders: Order[] }) {
@@ -8,13 +10,24 @@ export function OpsConsole({ orders }: { orders: Order[] }) {
   const [message, setMessage] = useState("");
   const [rows, setRows] = useState(orders);
 
+  useEffect(() => {
+    const snapshot = decodeSnapshot(readGiftwellState());
+    if (!snapshot) return;
+    setRows((current) => {
+      const byId = new Map(current.map((order) => [order.id, order]));
+      for (const order of snapshot.orders) byId.set(order.id, order);
+      return [...byId.values()];
+    });
+  }, []);
+
   async function act(action: string, orderId: string) {
     setMessage("");
     const response = await fetch("/api/ops", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-ops-secret": secret },
+      headers: { "Content-Type": "application/json", "x-ops-secret": secret, ...giftwellHeaders("ops", "web") },
       body: JSON.stringify({ action, orderId, name: "Week 1 reviewer" }),
     });
+    rememberGiftwellResponse(response);
     const body = await response.json();
     if (!response.ok) {
       setMessage(body.error || "That didn't work.");

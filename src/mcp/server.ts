@@ -28,6 +28,22 @@ import { CHECKOUT_URI, CAROUSEL_URI, OPTIONS_URI, STUDIO_URI, TRACKER_URI, widge
 
 export const requestContext = new AsyncLocalStorage<ToolContext>();
 
+export const APP_VISIBLE_TOOLS = new Set([
+  "save_recipient_profile",
+  "get_order_status",
+  "set_variant",
+  "update_personalization",
+  "render_preview",
+  "request_photoreal_sample",
+  "get_sample_status",
+  "approve_proof",
+  "validate_address",
+  "quote_order",
+  "create_checkout_session",
+  "complete_checkout",
+  "cancel_order",
+]);
+
 function register(server: McpServer, name: string, config: any, callback: (args: any) => Promise<unknown>) {
   registerAppTool(server, name, config, callback as never);
 }

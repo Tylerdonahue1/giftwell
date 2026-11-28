@@ -1,6 +1,8 @@
-import { createFileStore } from "@/lib/orders/file-store";
+import { createFileStore, rememberResponseState, runWithRequestState } from "@/lib/orders/file-store";
 import { createSupabaseStore } from "@/lib/orders/supabase-store";
 import type { OrderStore } from "@/lib/orders/store";
+
+export { rememberResponseState, runWithRequestState };
 
 let singleton: OrderStore | null = null;
 

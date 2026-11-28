@@ -481,7 +481,7 @@ export function studioView(order: Order, profile: Profile, view: string) {
     personalization: order.personalization,
     headlineLimit: limit,
     bodyLimit: order.sku === "framed-print" ? 400 : 60,
-    previewUrl: `/api/preview/${order.id}?v=${encodeURIComponent(order.personalization.headline)}`,
+    previewUrl: proofUrl(order),
     nothingCharged: "Nothing is charged yet.",
     arrivalLabel: order.arrivalLabel,
     shippingMethod: order.shippingMethod,
@@ -502,6 +502,16 @@ export function studioView(order: Order, profile: Profile, view: string) {
     recipientName: profile.recipientName,
     deadlineLabel: profile.deadlineLabel,
   };
+}
+
+function proofUrl(order: Order): string {
+  const params = new URLSearchParams({
+    headline: order.personalization.headline,
+    body: order.personalization.body || order.personalization.cardMessage,
+    lettering: order.lettering,
+    frame: order.variantId,
+  });
+  return `/api/preview/${order.id}?${params.toString()}`;
 }
 
 function amounts(quote: { itemCents: number; addonCents: number; shippingCents: number; taxCents: number; totalCents: number }) {

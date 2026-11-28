@@ -9,10 +9,9 @@ const cache = new Map<string, Buffer>();
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
   const order = await getStore().getOrder(id);
-  if (!order) return new Response("Song not found", { status: 404 });
   const cached = cache.get(id);
   if (cached) return audio(cached, cached.slice(0, 4).toString() === "RIFF" ? "audio/wav" : "audio/mpeg");
-  if (process.env.ELEVENLABS_API_KEY) {
+  if (order && process.env.ELEVENLABS_API_KEY) {
     const song = await composeSong(order.lyrics || order.personalization.cardMessage || "A warm birthday song");
     if (song.audio) {
       cache.set(id, song.audio);

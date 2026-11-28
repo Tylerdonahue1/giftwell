@@ -3,6 +3,7 @@ import { openai } from "@ai-sdk/openai";
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, toUIMessageStream, type UIMessage } from "ai";
 import { scriptedTurn } from "@/concierge/script";
 import { appOrigin, contextFromHeaders } from "@/lib/context";
+import { runWithRequestState } from "@/lib/orders";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,18 +16,20 @@ export async function POST(request: Request) {
   const messages = body.messages ?? [];
   const context = contextFromHeaders(request.headers, appOrigin(request));
   if (modelEnabled()) return modelResponse(request, messages, context.origin);
-  return scriptedResponse(messages, context);
+  return scriptedResponse(request, messages, context);
 }
 
 function modelEnabled(): boolean {
   return Boolean(process.env.AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY);
 }
 
-function scriptedResponse(messages: UIMessage[], context: ReturnType<typeof contextFromHeaders>) {
+async function scriptedResponse(request: Request, messages: UIMessage[], context: ReturnType<typeof contextFromHeaders>) {
+  const { result: turn, snapshot } = await runWithRequestState(request.headers.get("x-giftwell-state"), async () => {
+    const history = messages.filter((message) => message.role === "user").map(textOf);
+    return scriptedTurn(history, context);
+  });
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
-      const history = messages.filter((message) => message.role === "user").map(textOf);
-      const turn = await scriptedTurn(history, context);
       writer.write({ type: "start" });
       writer.write({ type: "text-start", id: "text" });
       writer.write({ type: "text-delta", id: "text", delta: turn.text });
@@ -61,7 +64,10 @@ function scriptedResponse(messages: UIMessage[], context: ReturnType<typeof cont
       writer.write({ type: "finish", finishReason: "stop" });
     },
   });
-  return createUIMessageStreamResponse({ stream });
+  return createUIMessageStreamResponse({
+    stream,
+    headers: { "x-giftwell-state": snapshot },
+  });
 }
 
 async function modelResponse(request: Request, messages: UIMessage[], origin: string) {

@@ -1,6 +1,8 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Profile } from "@/lib/profiles";
+import { decodeSnapshot, encodeSnapshot, type Snapshot } from "@/lib/orders/snapshot";
 import { rememberGuards, type OrderStore } from "@/lib/orders/store";
 import type { Order, OrderStatus } from "@/lib/orders/types";
 
@@ -11,6 +13,7 @@ let queue: Promise<unknown> = Promise.resolve();
 let memory: Database = { profiles: [], orders: [] };
 let loaded = false;
 let diskFile: string | null = null;
+const requestDatabase = new AsyncLocalStorage<Database>();
 
 function candidateFiles(): string[] {
   const temporary = "/tmp/giftwell.json";
@@ -61,12 +64,44 @@ async function persist(): Promise<void> {
 }
 
 async function readDatabase(): Promise<Database> {
+  const scoped = requestDatabase.getStore();
+  if (scoped) return scoped;
   await ensureLoaded();
   return memory;
 }
 
 async function writeDatabase(): Promise<void> {
+  const database = await readDatabase();
+  memory = database;
+  loaded = true;
   await persist();
+}
+
+function mergeDatabases(base: Database, incoming: Snapshot | null): Database {
+  if (!incoming) return { profiles: [...base.profiles], orders: [...base.orders] };
+  const profiles = new Map(base.profiles.map((item) => [item.id, item]));
+  for (const item of incoming.profiles) profiles.set(item.id, item);
+  const orders = new Map(base.orders.map((item) => [item.id, item]));
+  for (const item of incoming.orders) orders.set(item.id, item);
+  return { profiles: [...profiles.values()], orders: [...orders.values()] };
+}
+
+export async function runWithRequestState<T>(header: string | null, work: () => Promise<T>): Promise<{ result: T; snapshot: string }> {
+  await ensureLoaded();
+  const database = mergeDatabases(memory, decodeSnapshot(header));
+  return requestDatabase.run(database, async () => {
+    const result = await work();
+    memory = database;
+    loaded = true;
+    await persist();
+    return { result, snapshot: encodeSnapshot(database) };
+  });
+}
+
+export function rememberResponseState(response: Response, snapshot: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set("x-giftwell-state", snapshot);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 function enqueue<T>(work: () => Promise<T>): Promise<T> {

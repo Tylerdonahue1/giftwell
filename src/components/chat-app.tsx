@@ -4,6 +4,7 @@ import { experimental_MCPAppRenderer as MCPAppRenderer, useChat, type MCPAppBrid
 import { DefaultChatTransport, isToolUIPart, type UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PaymentTray } from "@/components/payment-tray";
+import { giftwellHeaders, rememberGiftwellResponse } from "@/lib/browser-state";
 
 type PaymentState = {
   orderId: string;
@@ -31,7 +32,12 @@ export function ChatApp({ host }: { host: "web" | "chatgpt" }) {
     if (!sessionId) return null;
     return new DefaultChatTransport({
       api: "/api/chat",
-      headers: { "x-giftwell-session": sessionId, "x-giftwell-host": host },
+      headers: () => giftwellHeaders(sessionId, host),
+      fetch: async (input, init) => {
+        const response = await fetch(input, init);
+        rememberGiftwellResponse(response);
+        return response;
+      },
     });
   }, [sessionId, host]);
 
@@ -81,9 +87,10 @@ function ChatSession(props: {
     callTool: async (params) => {
       const response = await fetch("/api/mcp-app-host/call-tool", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-giftwell-session": props.sessionId, "x-giftwell-host": props.host },
+        headers: { "Content-Type": "application/json", ...giftwellHeaders(sessionRef.current, hostRef.current) },
         body: JSON.stringify(params),
       });
+      rememberGiftwellResponse(response);
       const result = await response.json();
       const secret = result?.structuredContent?.payment?.clientSecret;
       if (params.name === "create_checkout_session" && secret) {
