@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Profile } from "@/lib/profiles";
-import { decodeSnapshot, encodeSnapshot, type Snapshot } from "@/lib/orders/snapshot";
+import { openSlice, sealSlice, type SessionSlice } from "@/lib/session-seal";
 import { rememberGuards, type OrderStore } from "@/lib/orders/store";
 import type { Order, OrderStatus } from "@/lib/orders/types";
 
@@ -71,37 +71,56 @@ async function readDatabase(): Promise<Database> {
 }
 
 async function writeDatabase(): Promise<void> {
-  const database = await readDatabase();
-  memory = database;
+  const scoped = requestDatabase.getStore();
+  if (scoped) memory = mergeNewer(memory, scoped);
   loaded = true;
   await persist();
 }
 
-function mergeDatabases(base: Database, incoming: Snapshot | null): Database {
-  if (!incoming) return { profiles: [...base.profiles], orders: [...base.orders] };
+function mergeNewer(base: Database, incoming: SessionSlice): Database {
   const profiles = new Map(base.profiles.map((item) => [item.id, item]));
-  for (const item of incoming.profiles) profiles.set(item.id, item);
+  for (const item of incoming.profiles) {
+    const current = profiles.get(item.id);
+    if (!current || item.updatedAt >= current.updatedAt) profiles.set(item.id, item);
+  }
   const orders = new Map(base.orders.map((item) => [item.id, item]));
-  for (const item of incoming.orders) orders.set(item.id, item);
+  for (const item of incoming.orders) {
+    const current = orders.get(item.id);
+    if (!current || item.updatedAt >= current.updatedAt) orders.set(item.id, item);
+  }
   return { profiles: [...profiles.values()], orders: [...orders.values()] };
 }
 
-export async function runWithRequestState<T>(header: string | null, work: () => Promise<T>): Promise<{ result: T; snapshot: string }> {
-  await ensureLoaded();
-  const database = mergeDatabases(memory, decodeSnapshot(header));
-  return requestDatabase.run(database, async () => {
-    const result = await work();
-    memory = database;
-    loaded = true;
-    await persist();
-    return { result, snapshot: encodeSnapshot(database) };
-  });
+function sliceFor(sessionId: string, source: Database): SessionSlice {
+  return {
+    profiles: source.profiles.filter((profile) => profile.sessionId === sessionId),
+    orders: source.orders.filter((order) => order.sessionId === sessionId),
+  };
 }
 
-export function rememberResponseState(response: Response, snapshot: string): Response {
-  const headers = new Headers(response.headers);
-  headers.set("x-giftwell-state", snapshot);
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+export async function runOnInstance<T>(work: () => Promise<T>): Promise<T> {
+  await ensureLoaded();
+  return work();
+}
+
+export async function runWithSession<T>(sessionId: string, sealed: string | null, work: () => Promise<T>): Promise<{ result: T; seal: string }> {
+  await ensureLoaded();
+  const fromCookie = sliceFor(sessionId, openSlice(sealed));
+  const database = mergeNewer(sliceFor(sessionId, memory), fromCookie);
+  return requestDatabase.run(database, async () => {
+    const result = await work();
+    memory = mergeNewer(memory, database);
+    loaded = true;
+    await persist();
+    let seal = sealSlice(database);
+    if (seal.length > 3800) {
+      seal = sealSlice({
+        profiles: database.profiles,
+        orders: database.orders.map((order) => ({ ...order, emails: [], lyrics: "" })),
+      });
+    }
+    return { result, seal };
+  });
 }
 
 function enqueue<T>(work: () => Promise<T>): Promise<T> {

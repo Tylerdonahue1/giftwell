@@ -22,6 +22,7 @@ import { arrivalCopy, offerForProduct, regionForState } from "@/lib/deadlines";
 import { assertHostCanSell, suggestGifts } from "@/lib/gifts";
 import { formatDollars } from "@/lib/money";
 import { getStore } from "@/lib/orders";
+import { signReveal } from "@/lib/session-seal";
 import { assertCanOpenCheckout, assertCanSubmitSupplier } from "@/lib/orders/machine";
 import type { Order } from "@/lib/orders/types";
 import { GuardrailError } from "@/lib/orders/types";
@@ -551,7 +552,19 @@ export function statusView(order: Order, profile: Profile, origin: string) {
     timeline: timeline(order),
     trackingNumber: order.trackingNumber,
     trackingUrl: order.trackingUrl,
-    revealUrl: `${origin}/r/${order.revealToken}`,
+    revealUrl: `${origin}/r/${signReveal({
+      orderId: order.id,
+      publicNumber: order.publicNumber,
+      giver: order.personalization.fromName || profile.giverName || "Someone",
+      recipient: profile.recipientName || "you",
+      message: order.personalization.cardMessage,
+      headline: order.personalization.headline,
+      body: order.personalization.body || order.personalization.cardMessage,
+      lettering: order.lettering,
+      frame: order.variantId,
+      sku: order.sku,
+      arrival: order.arrivalDate ? formatWeekdayMonthDay(order.arrivalDate) : order.arrivalLabel,
+    })}`,
     photoUrl: order.samplePath,
     shippingDelay: Boolean(order.flags.shippingDelay),
     savePrompt: `Want me to save ${profile.recipientName}'s story, so next time we can start from what you told me today?`,

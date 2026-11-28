@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { giftwellHeaders, readGiftwellState, rememberGiftwellResponse } from "@/lib/browser-state";
-import { decodeSnapshot } from "@/lib/orders/snapshot";
+import { giftwellHeaders } from "@/lib/browser-state";
 import type { Order } from "@/lib/orders/types";
 
 export function OpsConsole({ orders }: { orders: Order[] }) {
@@ -11,23 +10,24 @@ export function OpsConsole({ orders }: { orders: Order[] }) {
   const [rows, setRows] = useState(orders);
 
   useEffect(() => {
-    const snapshot = decodeSnapshot(readGiftwellState());
-    if (!snapshot) return;
-    setRows((current) => {
-      const byId = new Map(current.map((order) => [order.id, order]));
-      for (const order of snapshot.orders) byId.set(order.id, order);
-      return [...byId.values()];
-    });
+    const sessionId = window.localStorage.getItem("giftwell-session") || "";
+    fetch("/api/ops", { headers: giftwellHeaders(sessionId, "web") })
+      .then((response) => response.json())
+      .then((body: { orders?: Order[]; error?: string }) => {
+        if (body.orders) setRows(body.orders);
+        if (body.error) setMessage(body.error);
+      })
+      .catch(() => setMessage("Couldn't load orders."));
   }, []);
 
   async function act(action: string, orderId: string) {
     setMessage("");
+    const sessionId = window.localStorage.getItem("giftwell-session") || "";
     const response = await fetch("/api/ops", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-ops-secret": secret, ...giftwellHeaders("ops", "web") },
+      headers: { "Content-Type": "application/json", "x-ops-secret": secret, ...giftwellHeaders(sessionId, "web") },
       body: JSON.stringify({ action, orderId, name: "Week 1 reviewer" }),
     });
-    rememberGiftwellResponse(response);
     const body = await response.json();
     if (!response.ok) {
       setMessage(body.error || "That didn't work.");

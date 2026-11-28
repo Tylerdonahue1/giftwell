@@ -165,8 +165,7 @@ function checkout(data) {
     ${lines.map((line) => `<div class="line ${line.label === "Total" ? "total" : ""}"><span>${esc(line.label)}</span><span>${esc(line.amount)}</span></div>`).join("")}
     <div class="muted">${esc(data.cancelCopy)}</div>
     <button class="black" data-action="pay">${data.stripe ? "Continue to pay" : `Pay ${esc(lines.at(-1)?.amount || "")}`}</button>
-    <button class="texty" data-action="pay">Pay with card instead</button>
-    ${data.stripe ? "" : `<p class="muted">Demo checkout. No Stripe key, so nothing is charged.</p>`}
+    ${data.stripe ? "" : `<p class="muted">Demo checkout. No card is charged.</p>`}
   </div>`;
 }
 
@@ -182,7 +181,7 @@ function status(data) {
       ${data.canCancel ? `<button class="ghost" data-action="cancel">Cancel order</button>` : ""}
       <p>${esc(data.savePrompt)}</p>
       <div class="choices"><button class="ghost" data-action="save">Save ${esc(data.recipientName)}'s story</button><button class="ghost" data-action="dismiss">Not now</button></div>
-      <p class="muted">You can see or delete it anytime in Settings.</p>
+      <p class="muted">A new chat starts over. This one keeps the story.</p>
     </div></div>`;
   }
   return `<div class="card"><div class="pad stack">

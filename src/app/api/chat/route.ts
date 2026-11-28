@@ -1,9 +1,12 @@
-import { createMCPClient, mcpAppClientCapabilities, splitMCPAppTools } from "@ai-sdk/mcp";
+import { splitMCPAppTools } from "@ai-sdk/mcp";
 import { openai } from "@ai-sdk/openai";
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, stepCountIs, streamText, toUIMessageStream, type UIMessage } from "ai";
 import { scriptedTurn } from "@/concierge/script";
 import { appOrigin, contextFromHeaders } from "@/lib/context";
-import { runWithRequestState } from "@/lib/orders";
+import { withSession, withSessionCookie } from "@/lib/orders";
+import { readSessionCookie } from "@/lib/session-seal";
+import { connectInProcess } from "@/mcp/in-process";
+import { requestContext } from "@/mcp/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,22 +15,27 @@ export const maxDuration = 60;
 const SYSTEM = `You are Giftwell, a gift concierge inside a chat. Ask one question at a time, in this order: who the gift is for, a memory, what they love, the arrival deadline, then budget. Then call save_recipient_profile and suggest_gifts. When the giver chooses a card, call get_product_options. When they want words, call draft_messages. When they ask for status, call get_order_status. Never invent a price, a tax amount, or an arrival date. Never tell the giver to leave the chat. Songs are not sold when the host is ChatGPT. Checkout, proof approval, and payment are done by the widgets, not by you.`;
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as { messages?: UIMessage[] };
-  const messages = body.messages ?? [];
-  const context = contextFromHeaders(request.headers, appOrigin(request));
-  if (modelEnabled()) return modelResponse(request, messages, context.origin);
-  return scriptedResponse(request, messages, context);
+  try {
+    const body = (await request.json()) as { messages?: UIMessage[] };
+    const messages = body.messages ?? [];
+    const context = contextFromHeaders(request.headers, appOrigin(request));
+    const { result, seal } = await withSession(context.sessionId, readSessionCookie(request), () =>
+      requestContext.run(context, async () => (modelEnabled() ? modelResponse(messages) : scriptedResponse(messages, context))),
+    );
+    return withSessionCookie(result, seal);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Giftwell couldn't answer.";
+    return Response.json({ error: message }, { status: 500 });
+  }
 }
 
 function modelEnabled(): boolean {
   return Boolean(process.env.AI_GATEWAY_API_KEY || process.env.OPENAI_API_KEY);
 }
 
-async function scriptedResponse(request: Request, messages: UIMessage[], context: ReturnType<typeof contextFromHeaders>) {
-  const { result: turn, snapshot } = await runWithRequestState(request.headers.get("x-giftwell-state"), async () => {
-    const history = messages.filter((message) => message.role === "user").map(textOf);
-    return scriptedTurn(history, context);
-  });
+async function scriptedResponse(messages: UIMessage[], context: ReturnType<typeof contextFromHeaders>) {
+  const history = messages.filter((message) => message.role === "user").map(textOf);
+  const turn = await scriptedTurn(history, context);
   const stream = createUIMessageStream({
     execute: async ({ writer }) => {
       writer.write({ type: "start" });
@@ -64,30 +72,15 @@ async function scriptedResponse(request: Request, messages: UIMessage[], context
       writer.write({ type: "finish", finishReason: "stop" });
     },
   });
-  return createUIMessageStreamResponse({
-    stream,
-    headers: { "x-giftwell-state": snapshot },
-  });
+  return createUIMessageStreamResponse({ stream });
 }
 
-async function modelResponse(request: Request, messages: UIMessage[], origin: string) {
-  const client = await createMCPClient({
-    transport: {
-      type: "http",
-      url: `${origin}/api/mcp`,
-      headers: {
-        "x-giftwell-session": request.headers.get("x-giftwell-session") ?? "anon",
-        "x-giftwell-host": request.headers.get("x-giftwell-host") ?? "web",
-      },
-    },
-    capabilities: mcpAppClientCapabilities,
-    protocolVersionDiscovery: false,
-    clientName: "giftwell-web",
-  });
+async function modelResponse(messages: UIMessage[]) {
+  const connected = await connectInProcess();
   try {
-    const definitions = await client.listTools();
+    const definitions = await connected.client.listTools();
     const { modelVisible } = splitMCPAppTools(definitions);
-    const tools = client.toolsFromDefinitions(modelVisible);
+    const tools = connected.client.toolsFromDefinitions(modelVisible);
     const model = process.env.OPENAI_API_KEY && !process.env.AI_GATEWAY_API_KEY
       ? openai(process.env.AI_MODEL || "gpt-4.1")
       : (process.env.AI_MODEL || "openai/gpt-5.4");
@@ -98,12 +91,13 @@ async function modelResponse(request: Request, messages: UIMessage[], origin: st
       tools,
       stopWhen: stepCountIs(6),
     });
-    return createUIMessageStreamResponse({
-      stream: toUIMessageStream({ stream: result.stream, onEnd: async () => { await client.close(); } }),
+    const streamed = createUIMessageStreamResponse({
+      stream: toUIMessageStream({ stream: result.stream }),
     });
-  } catch (error) {
-    await client.close();
-    throw error;
+    const body = await streamed.text();
+    return new Response(body, { status: streamed.status, headers: streamed.headers });
+  } finally {
+    await connected.close();
   }
 }
 

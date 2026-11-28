@@ -65,6 +65,7 @@ Every variable is optional. With none of them set, the demo still runs.
 | `OPS_SECRET` | Optional | When set, `/api/ops` requires header `x-ops-secret`. When unset, the console is open for the demo. |
 | `CRON_SECRET` | Optional | Vercel Cron sends `Authorization: Bearer …`. Required in production if you set it. |
 | `NEXT_PUBLIC_APP_URL` | Optional | Public origin for reveal links. On Vercel, `VERCEL_URL` is not required for same-host links. |
+| `GIFTWELL_SECRET` | Optional for the demo | HMAC for the session cookie and the reveal link. Set a long random value before a public launch. Unset uses a built-in demo secret. |
 | `GIFTWELL_DATA_PATH` | Optional | Override the JSON file used when Supabase is unset. |
 
 Copy `.env.example` to `.env.local`.
@@ -80,7 +81,7 @@ Copy `.env.example` to `.env.local`.
 | Address check | Format, ZIP, no PO boxes, AK/HI slower transit | Not a USPS live check |
 | Item + shipping + estimated tax | State rate table. California is 9.25% | Stripe Tax is not wired |
 | Pay | Demo payment, nothing charged | Stripe test keys. Apple Pay also needs a verified domain in Stripe |
-| Order row and state machine | `.data/giftwell.json` (on Vercel, `/tmp`, so it does not survive a new instance) | Supabase for durable orders |
+| Order row and state machine | Signed `gw` cookie for this chat only, also written to `.data` or `/tmp` on that instance | Supabase for durable orders shared across instances and reviewers |
 | `/ops` then supplier submit | Stub Printful id, or stub song | `PRINTFUL_API_KEY` or `ELEVENLABS_API_KEY` |
 | Email | Recorded on the order | `RESEND_API_KEY` |
 | Reveal page | Yes, including the demo tone | A real song file when ElevenLabs succeeds |
@@ -125,7 +126,8 @@ Covers the state machine, checkout-without-proof, supplier submit without paymen
 - Standard shipping is Free on the receipt. The prototype’s $4.95 belonged to the necklace example. Express is the locked $14.99. Tax is an estimate by state, not Stripe Tax, and the total is still item + shipping + tax before Pay.
 - Arrival dates are computed. They will not match the prototype’s frozen “Dec 16.”
 - Without an AI key, a scripted concierge asks the questions and calls the same tools. The widgets do not depend on a model.
-- Without Supabase, orders live in a JSON file. On Vercel that file is `/tmp` and dies with the instance. Set Supabase before treating a deployment as real.
+- Without Supabase, the giver's profile and orders travel in a signed `gw` cookie scoped to that chat. The same instance also keeps a copy in `/tmp` for `/ops`. A new instance does not see another chat's orders. The reveal link is a signed token, so it opens on any device without the cookie. Set `GIFTWELL_SECRET` and Supabase before a public launch.
+- Preview deployments are behind Vercel Authentication until someone changes it. `vercel.json` cannot turn that off. In the Vercel project: Settings → Deployment Protection → Vercel Authentication → Standard Protection (production only), so preview URLs are public and production stays protected. Do not turn off protection for production.
 - `create_checkout_session` and `complete_checkout` stay widget-only. When Stripe is configured, the Payment Element is rendered by the host sheet, because Stripe.js does not run reliably inside the opaque MCP sandbox. The stub Pay button stays inside the checkout widget.
 - The sandbox proxy is on the same origin as the app. The MCP Apps spec prefers a separate origin. That is the right follow-up before untrusted HTML is in the mix. These widgets are first-party.
 - ChatGPT is a `?host=chatgpt` mode of this chat, not the live ChatGPT Apps runtime. It filters the catalog and uses the external hop. Swapping that hop for `requestCheckout` later is a branch in the checkout widget.
